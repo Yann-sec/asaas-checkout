@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pagamento seguro</title>
+<style>
+  :root{
+    --bg:#0f1115;
+    --card:#161922;
+    --border:#262b38;
+    --text:#e9ebf1;
+    --muted:#8b91a3;
+    --accent:#3e7bfa;
+    --accent-2:#2ecf8a;
+    --danger:#ff5c72;
+    --radius:12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .wrap{width:100%;max-width:460px;}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 4px rgba(46,207,138,.15);}
+  .brand span{color:var(--muted);font-size:13px;letter-spacing:.03em;}
+
+  form{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:28px;
+  }
+  h1{font-size:19px;margin:0 0 4px;}
+  p.sub{color:var(--muted);font-size:13px;margin:0 0 22px;}
+
+  .field{margin-bottom:16px;position:relative;}
+  label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;}
+  input{
+    width:100%;
+    background:#0d0f14;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:12px 14px;
+    color:var(--text);
+    font-size:15px;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+    font-variant-numeric: tabular-nums;
+  }
+  input::placeholder{color:#4b5162;}
+  input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(62,123,250,.15);}
+  input.invalid{border-color:var(--danger);}
+  input.valid{border-color:var(--accent-2);}
+
+  .row{display:flex;gap:12px;}
+  .row .field{flex:1;}
+
+  .hint{font-size:11.5px;margin-top:5px;min-height:14px;}
+  .hint.error{color:var(--danger);}
+  .hint.ok{color:var(--accent-2);}
+
+  .card-brand{
+    position:absolute;right:14px;top:34px;
+    font-size:11px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.04em;
+  }
+
+  button[type="submit"]{
+    width:100%;
+    padding:14px;
+    border:none;
+    border-radius:8px;
+    background:var(--accent);
+    color:#fff;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+    margin-top:6px;
+    transition:opacity .15s, transform .05s;
+  }
+  button[type="submit"]:disabled{opacity:.5;cursor:not-allowed;}
+  button[type="submit"]:active:not(:disabled){transform:scale(.99);}
+
+  .status{
+    margin-top:16px;
+    padding:12px 14px;
+    border-radius:8px;
+    font-size:13.5px;
+    display:none;
+  }
+  .status.show{display:block;}
+  .status.approved{background:rgba(46,207,138,.12);color:var(--accent-2);border:1px solid rgba(46,207,138,.3);}
+  .status.declined{background:rgba(255,92,114,.12);color:var(--danger);border:1px solid rgba(255,92,114,.3);}
+  .status.loading{background:rgba(139,145,163,.12);color:var(--muted);border:1px solid var(--border);}
+
+  .lock{color:var(--muted);font-size:11.5px;display:flex;align-items:center;gap:6px;justify-content:center;margin-top:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span class="dot"></span><span>PAGAMENTO CRIPTOGRAFADO · TLS 1.3</span></div>
+
+  <form id="checkoutForm" novalidate>
+    <h1>Dados do cartão</h1>
+    <p class="sub">Seus dados são enviados diretamente ao processador de pagamentos. Nenhum número de cartão é armazenado neste site.</p>
+
+    <div class="field">
+      <label for="holderName">Nome impresso no cartão</label>
+      <input id="holderName" name="holderName" type="text" placeholder="Como está no cartão" autocomplete="cc-name" required>
+      <div class="hint" id="holderName-hint"></div>
+    </div>
+
+    <div class="field">
+      <label for="cardNumber">Número do cartão</label>
+      <input id="cardNumber" name="cardNumber" type="text" inputmode="numeric" placeholder="0000 0000 0000 0000" autocomplete="cc-number" maxlength="19" required>
+      <span class="card-brand" id="cardBrand"></span>
+      <div class="hint" id="cardNumber-hint"></div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="expiry">Validade (MM/AA)</label>
+        <input id="expiry" name="expiry" type="text" inputmode="numeric" placeholder="MM/AA" autocomplete="cc-exp" maxlength="5" required>
+        <div class="hint" id="expiry-hint"></div>
+      </div>
+      <div class="field">
+        <label for="cvv">CVV</label>
+        <input id="cvv" name="cvv" type="password" inputmode="numeric" placeholder="•••" autocomplete="cc-csc" maxlength="4" required>
+        <div class="hint" id="cvv-hint"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="document">CPF/CNPJ do titular</label>
+      <input id="document" name="document" type="text" inputmode="numeric" placeholder="000.000.000-00" required>
+      <div class="hint" id="document-hint"></div>
+    </div>
+
+    <button type="submit" id="submitBtn" disabled>Validar cartão</button>
+
+    <div class="status" id="statusBox"></div>
+
+    <div class="lock">🔒 Ambiente seguro · os dados do cartão nunca ficam salvos no seu navegador</div>
+  </form>
+</div>
+
+<script>
+(() => {
+  const form = document.getElementById('checkoutForm');
+  const submitBtn = document.getElementById('submitBtn');
+  const statusBox = document.getElementById('statusBox');
+
+  const fields = {
+    holderName: document.getElementById('holderName'),
+    cardNumber: document.getElementById('cardNumber'),
+    expiry: document.getElementById('expiry'),
+    cvv: document.getElementById('cvv'),
+    document: document.getElementById('document'),
+  };
+  const hints = {
+    holderName: document.getElementById('holderName-hint'),
+    cardNumber: document.getElementById('cardNumber-hint'),
+    expiry: document.getElementById('expiry-hint'),
+    cvv: document.getElementById('cvv-hint'),
+    document: document.getElementById('document-hint'),
+  };
+  const cardBrandEl = document.getElementById('cardBrand');
+
+  const valid = { holderName: false, cardNumber: false, expiry: false, cvv: false, document: false };
+
+  // ---------- Helpers ----------
+  const onlyDigits = (s) => s.replace(/\D/g, '');
+
+  function setFieldState(el, hintEl, ok, message) {
+    el.classList.toggle('invalid', !ok && message);
+    el.classList.toggle('valid', ok);
+    hintEl.textContent = message || '';
+    hintEl.className = 'hint ' + (ok ? 'ok' : (message ? 'error' : ''));
+  }
+
+  function updateSubmitState() {
+    submitBtn.disabled = !Object.values(valid).every(Boolean);
+  }
+
+  // ---------- Luhn algorithm ----------
+  function luhnCheck(num) {
+    const digits = onlyDigits(num);
+    if (digits.length < 12) return false;
+    let sum = 0;
+    let shouldDouble = false;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let d = parseInt(digits[i], 10);
+      if (shouldDouble) {
+        d *= 2;
+        if (d > 9) d -= 9;
+      }
+      sum += d;
+      shouldDouble = !shouldDouble;
+    }
+    return sum % 10 === 0;
+  }
+
+  function detectBrand(num) {
+    const d = onlyDigits(num);
+    if (/^4/.test(d)) return 'Visa';
+    if (/^5[1-5]/.test(d) || /^2(2[2-9]|[3-6]\d|7[01]|720)/.test(d)) return 'Mastercard';
+    if (/^3[47]/.test(d)) return 'Amex';
+    if (/^6(011|5)/.test(d)) return 'Discover';
+    if (/^(38|60)/.test(d)) return 'Elo';
+    return '';
+  }
+
+  // ---------- CPF/CNPJ validation ----------
+  function isValidCPF(cpf) {
+    cpf = onlyDigits(cpf);
+    if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += parseInt(cpf[i]) * (10 - i);
+    let rev = (sum * 10) % 11;
+    if (rev === 10 || rev === 11) rev = 0;
+    if (rev !== parseInt(cpf[9])) return false;
+    sum = 0;
+    for (let i = 0; i < 10; i++) sum += parseInt(cpf[i]) * (11 - i);
+    rev = (sum * 10) % 11;
+    if (rev === 10 || rev === 11) rev = 0;
+    return rev === parseInt(cpf[10]);
+  }
+
+  function isValidCNPJ(cnpj) {
+    cnpj = onlyDigits(cnpj);
+    if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
+    const calc = (base) => {
+      let weights = base.length === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2];
+      let sum = 0;
+      for (let i = 0; i < base.length; i++) sum += parseInt(base[i]) * weights[i];
+      const rest = sum % 11;
+      return rest < 2 ? 0 : 11 - rest;
+    };
+    const d1 = calc(cnpj.slice(0, 12));
+    const d2 = calc(cnpj.slice(0, 12) + d1);
+    return cnpj[12] == d1 && cnpj[13] == d2;
+  }
+
+  function isValidDocument(doc) {
+    const digits = onlyDigits(doc);
+    if (digits.length === 11) return isValidCPF(digits);
+    if (digits.length === 14) return isValidCNPJ(digits);
+    return false;
+  }
+
+  // ---------- Masks ----------
+  fields.cardNumber.addEventListener('input', (e) => {
+    let v = onlyDigits(e.target.value).slice(0, 19);
+    e.target.value = v.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
+    const brand = detectBrand(v);
+    cardBrandEl.textContent = brand;
+    const ok = luhnCheck(v) && v.length >= 12;
+    valid.cardNumber = ok;
+    setFieldState(e.target, hints.cardNumber, ok, v.length === 0 ? '' : (ok ? '' : 'Número de cartão inválido'));
+    updateSubmitState();
+  });
+
+  fields.expiry.addEventListener('input', (e) => {
+    let v = onlyDigits(e.target.value).slice(0, 4);
+    if (v.length >= 3) v = v.slice(0, 2) + '/' + v.slice(2);
+    e.target.value = v;
+
+    let ok = false, msg = '';
+    if (v.length === 5) {
+      const [mm, yy] = v.split('/').map(Number);
+      const now = new Date();
+      const curYear = now.getFullYear() % 100;
+      const curMonth = now.getMonth() + 1;
+      if (mm < 1 || mm > 12) {
+        msg = 'Mês inválido';
+      } else if (yy < curYear || (yy === curYear && mm < curMonth)) {
+        msg = 'Cartão vencido';
+      } else if (yy > curYear + 20) {
+        msg = 'Data inválida';
+      } else {
+        ok = true;
+      }
+    } else if (v.length > 0) {
+      msg = '';
+    }
+    valid.expiry = ok;
+    setFieldState(e.target, hints.expiry, ok, v.length === 5 ? msg : '');
+    updateSubmitState();
+  });
+
+  fields.cvv.addEventListener('input', (e) => {
+    const v = onlyDigits(e.target.value).slice(0, 4);
+    e.target.value = v;
+    const ok = v.length === 3 || v.length === 4;
+    valid.cvv = ok;
+    setFieldState(e.target, hints.cvv, ok, v.length === 0 ? '' : (ok ? '' : 'CVV deve ter 3 ou 4 dígitos'));
+    updateSubmitState();
+  });
+
+  fields.holderName.addEventListener('input', (e) => {
+    const v = e.target.value.trim();
+    const ok = v.length >= 3 && /^[a-zA-ZÀ-ÿ\s]+$/.test(v);
+    valid.holderName = ok;
+    setFieldState(e.target, hints.holderName, ok, v.length === 0 ? '' : (ok ? '' : 'Digite o nome como está no cartão'));
+    updateSubmitState();
+  });
+
+  fields.document.addEventListener('input', (e) => {
+    let v = onlyDigits(e.target.value).slice(0, 14);
+    if (v.length <= 11) {
+      v = v.replace(/(\d{3})(\d)/, '$1.$2')
+           .replace(/(\d{3})(\d)/, '$1.$2')
+           .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+    } else {
+      v = v.replace(/(\d{2})(\d)/, '$1.$2')
+           .replace(/(\d{3})(\d)/, '$1.$2')
+           .replace(/(\d{3})(\d)/, '$1/$2')
+           .replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+    }
+    e.target.value = v;
+    const ok = isValidDocument(v);
+    valid.document = ok;
+    setFieldState(e.target, hints.document, ok, onlyDigits(v).length >= 11 ? (ok ? '' : 'CPF/CNPJ inválido') : '');
+    updateSubmitState();
+  });
+
+  // ---------- Submit ----------
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!Object.values(valid).every(Boolean)) return;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Processando...';
+    statusBox.className = 'status show loading';
+    statusBox.textContent = 'Validando cartão com a operadora...';
+
+    const [expMonth, expYear] = fields.expiry.value.split('/');
+
+    const payload = {
+      holderName: fields.holderName.value.trim(),
+      cardNumber: onlyDigits(fields.cardNumber.value),
+      expiryMonth: expMonth,
+      expiryYear: '20' + expYear,
+      cvv: fields.cvv.value,
+      cpfCnpj: onlyDigits(fields.document.value),
+    };
+
+    try {
+      const res = await fetch('/api/payments/validate-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      // Limpa os campos sensíveis do DOM imediatamente após o envio.
+      fields.cardNumber.value = '';
+      fields.cvv.value = '';
+
+      if (data.status === 'APPROVED') {
+        statusBox.className = 'status show approved';
+        statusBox.textContent = '✓ Cartão aprovado com sucesso.';
+      } else if (data.status === 'DECLINED') {
+        statusBox.className = 'status show declined';
+        statusBox.textContent = '✕ ' + data.message;
+      } else {
+        statusBox.className = 'status show declined';
+        statusBox.textContent = '⚠ ' + (data.message || 'Não foi possível validar os dados informados.');
+      }
+    } catch (err) {
+      statusBox.className = 'status show declined';
+      statusBox.textContent = '⚠ Erro de conexão. Tente novamente em instantes.';
+    } finally {
+      submitBtn.textContent = 'Validar cartão';
+      submitBtn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
